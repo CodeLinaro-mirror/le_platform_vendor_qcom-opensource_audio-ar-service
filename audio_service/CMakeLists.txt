@@ -10,6 +10,8 @@ include_directories(${GLIB2_INCLUDE_DIRS} ${DBUS_INCLUDE_DIRS})
 link_directories(${GLIB2_LIBRARIES} ${DBUS_LIBRARIES})
 set(LIBS ${LIBS} ${GLIB2_LIBRARIES} ${DBUS_LIBRARIES})
 
+option(ENABLE_AR_SUBPROCESS "Enable AR Subprocess feature" OFF)
+
 add_definitions(-D_GNU_SOURCE)
 
 set(audio_service_includes
@@ -25,6 +27,13 @@ set(audio_service_SOURCE
     src/device_sg.c
     src/ar_lpm.c
     src/main.c)
+
+if(ENABLE_AR_SUBPROCESS)
+    list(APPEND audio_service_SOURCE
+        src/ar_child_process_client.c
+        src/ar_child_process_server.c)
+    add_definitions(-DAR_SUBPROCESS)
+endif()
 
 if("${ENABLE_TARGET}" STREQUAL "sa8775" OR "${ENABLE_TARGET}" STREQUAL "gen5" OR "${ENABLE_TARGET}" STREQUAL "sa8797")
     add_definitions(-DENABLE_MDF)
@@ -68,6 +77,10 @@ target_link_libraries(audio_service PRIVATE pm-client)
 
 ## Needed when below libs are statically linked
 target_link_libraries(audio_service PRIVATE ar-gsl)
+
+if(ENABLE_AR_SUBPROCESS)
+    target_link_libraries(audio_service PRIVATE ar-util)
+endif()
 
 # Link QLF client static library when QLF support is enabled.
 if(ENABLE_QLF)

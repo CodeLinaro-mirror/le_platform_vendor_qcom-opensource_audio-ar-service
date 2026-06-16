@@ -39,6 +39,10 @@
 extern int adm_init(const char* service_type);
 extern int adm_deinit(void);
 extern int32_t ar_dev_init(void);
+#ifdef AR_SUBPROCESS
+extern void ar_start_child_service(void);
+#endif // AR_SUBPROCESS
+
 static void *ar_dev_init_thread(void *arg)
 {
     int32_t rc = 0;
@@ -195,6 +199,16 @@ int audio_service_base_init(int flags, const char *lpass_config_path)
                        "pthread_attr_init failed: %d", rc);
         return rc;
     }
+
+#ifdef AR_SUBPROCESS
+//  Start child service before glink/xport FDs are opened so the forked
+//  processes inherit nothing they must not hold. Guardian will hold the
+//  KIUMD FDs sent below (after ipc_agm_init) to keep SMMU page tables
+//  alive across a service crash.
+    ar_start_child_service();
+    AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE, "ar_start_child_service done");
+
+#endif /* AR_SUBPROCESS */
 
 //1 glink
     (void)glink_init();

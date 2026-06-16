@@ -43,6 +43,7 @@
 GMainLoop *mainloop = NULL;
 
 int audio_service_initFlags = 0;
+static int signals_to_handle[] = {SIGINT, SIGTERM, SIGQUIT, SIGHUP};
 
 static void print_usage(void);
 int audio_service_core_init(int flags, const char *lpass_config_path);
@@ -120,13 +121,16 @@ int main(int argc, char** argv)
     int rc = 0;
     char *lpass_config_path = NULL;
 
-    struct sigaction sig_action;
+    struct sigaction sig_action = {0};
     sig_action.sa_handler = signal_handler;
-    sigaction(SIGTERM, &sig_action, NULL);
-    sigaction(SIGINT, &sig_action, NULL);
-    sigaction(SIGQUIT, &sig_action, NULL);
-    sigaction(SIGKILL, &sig_action, NULL);
-    sigaction(SIGABRT, &sig_action, NULL);
+    for (size_t i = 0; i < sizeof(signals_to_handle) / sizeof(signals_to_handle[0]); ++i) {
+        sigaction(signals_to_handle[i], &sig_action, NULL);
+    }
+
+    struct sigaction sigchld_action = {0};
+    sigchld_action.sa_handler = SIG_DFL;
+    sigchld_action.sa_flags = SA_NOCLDWAIT;
+    sigaction(SIGCHLD, &sigchld_action, NULL);
 
     while((c = getopt( argc, argv,"vhf:")) != -1) {
         switch( c ) {

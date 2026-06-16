@@ -60,11 +60,31 @@ enum dsp_type {
 #define SMMU_DSP_TYPE GPDSP1
 #endif
 
+#ifdef AR_SUBPROCESS
+/**
+ * @brief Opcodes exchanged between the AR audio service and its child processes.
+ */
+typedef enum ar_child_process_opcodes {
+    OPCODE_SEND_DMABUF      = 1,  /**< service → Guardian+SubProcess: retain DMA-BUF FDs. */
+    OPCODE_SEND_KIUMD       = 2,  /**< service → Guardian+SubProcess: hold KIUMD FDs. */
+    OPCODE_SEND_KIUMD_ACK   = 3,  /**< Guardian/SubProcess → service: KIUMD FD result. */
+    OPCODE_FREE_DMABUF      = 4,  /**< service → Guardian+SubProcess: release DMA-BUF FDs. */
+    OPCODE_FREE_DMABUF_ACK  = 5,  /**< Guardian/SubProcess → service: DMA-BUF release ACK. */
+    OPCODE_KEEP_ALIVE       = 6,  /**< service → Guardian+SubProcess: keep-alive ping. */
+    OPCODE_CLIENTS_MAX      = 7,  /**< Server is full — child should exit. */
+    OPCODE_DESTROY_CLIENTS  = 8,  /**< Terminate the previous child pair. */
+} ar_child_process_opcodes_t;
+
+#endif
+
 typedef struct audio_smmu_helper
 {
   uint8_t sid;
   uint32_t dsp_type;
   struct plat_smmu smmu_ctx;
+#ifdef AR_SUBPROCESS
+  uint64_t dmabuf_token;  /* Unique DMA-BUF mapping token; zero = not mapped */
+#endif
 }audio_smmu_helper_t;
 
 /**
