@@ -10,15 +10,20 @@ include_directories(${GLIB2_INCLUDE_DIRS} ${DBUS_INCLUDE_DIRS})
 link_directories(${GLIB2_LIBRARIES} ${DBUS_LIBRARIES})
 set(LIBS ${LIBS} ${GLIB2_LIBRARIES} ${DBUS_LIBRARIES})
 
+add_definitions(-D_GNU_SOURCE)
+
 set(audio_service_includes
-    inc/)
+    inc/
+    ../audio_driver/ar_service_utils/inc/)
 
 include_directories(${audio_service_includes})
+include_directories(${CMAKE_SYSROOT}/usr/include)
 
 set(audio_service_SOURCE
     src/audio_stubs.c
     src/coreinit.c
     src/device_sg.c
+    src/ar_lpm.c
     src/main.c)
 
 if("${ENABLE_TARGET}" STREQUAL "sa8775" OR "${ENABLE_TARGET}" STREQUAL "gen5" OR "${ENABLE_TARGET}" STREQUAL "sa8797")
@@ -35,6 +40,7 @@ target_link_libraries(audio_service PRIVATE glink_client pil-client ar_dev_plugi
 target_link_libraries(audio_service PRIVATE systemd)
 target_link_libraries(audio_service PRIVATE agm)
 target_link_libraries(audio_service PRIVATE tinyalsa agmmixer)
+target_link_libraries(audio_service PRIVATE pm-client)
 
 ## Needed when below libs are statically linked
 target_link_libraries(audio_service PRIVATE ar-gsl)

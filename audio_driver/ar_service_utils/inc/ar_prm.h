@@ -58,8 +58,8 @@ struct ar_clk_config {
   /**< clock configuration payload entry. @newpagetable*/
 };
 
-int32_t agm_prm_set_default_mclk();
-int32_t agm_prm_release_default_mclk();
+int32_t ar_prm_set_default_mclk(void);
+int32_t ar_prm_release_default_mclk(void);
 
 // int32_t ar_prm_clk_enable_v2(struct ar_clk_config *clks);
 // int32_t ar_prm_clk_enable(struct ar_clk_config *clks);
@@ -71,4 +71,4 @@ int32_t agm_prm_release_default_mclk();
 }  /* extern "C" */
 #endif
 
-#endif /* _AGM_PRM_H_ */
+#endif /* _AR_PRM_H_ */

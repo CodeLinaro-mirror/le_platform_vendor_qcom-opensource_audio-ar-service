@@ -20,6 +20,7 @@
 #include <stdbool.h>
 #include <syslog.h>
 #include "coreinit.h"
+#include "ar_lpm.h"
 #include <systemd/sd-daemon.h>
 #include <bootkpi/logging.h>
 #include <glib.h>
@@ -44,6 +45,7 @@ static void signal_handler(int sig_no)
 {
     int rc = 0;
     fprintf(stderr,"audio_service : signal %d exit\n", sig_no);
+    ar_lpm_deinit();
     rc = audio_service_base_deinit();
     if (rc) {
         AUDIO_BASE_LOG(BASE_LOG_ERROR, MODULE_AUDIO_SERVICE, "audio_service_base_deinit failed, rc=%d", rc);
@@ -79,6 +81,12 @@ int audio_service_core_init(int flags, const char *lpass_config_path)
         return -1;
     }
     AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE, "audio_service_base_init done");
+
+    if (ar_lpm_init() != 0) {
+        AUDIO_BASE_LOG(BASE_LOG_ERROR, MODULE_AUDIO_SERVICE,
+                       "ar_lpm_init failed — Deep Sleep pm gating will not work");
+        /* non-fatal: service continues without pm gating */
+    }
 
     return 0;
 }

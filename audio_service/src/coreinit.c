@@ -19,7 +19,6 @@
 #include <stdint.h>
 #include <pthread.h>
 #include <string.h>
-#include <errno.h>
 #include <unistd.h>
 #include "device_sg.h"
 #include "glink.h"
@@ -29,13 +28,14 @@
 #include "gsl_intf.h" //RTGM
 #include "agm_server_wrapper_dbus.h"
 #include "agm/agm_api.h"
+#include "ar_prm.h"
+#include "ar_lpm.h"
 #ifdef ENABLE_AUDIO_BACKEND
 #include "gsl_be.h"
 #endif
 extern int adm_init(const char* service_type);
 extern int adm_deinit(void);
 extern int32_t ar_dev_init(void);
-
 static void *ar_dev_init_thread(void *arg)
 {
     int32_t rc = 0;
@@ -79,12 +79,39 @@ void audio_service_set_sg_params(uint32_t device_id, uint32_t device_kv)
     s_device_sg_configured = true;
 }
 
+bool audio_service_get_sg_params(uint32_t *device_id, uint32_t *device_kv)
+{
+    if (!s_device_sg_configured)
+        return false;
+
+    if (device_id)
+        *device_id = s_dev_id;
+    if (device_kv)
+        *device_kv = s_device_kv;
+    return true;
+}
+
+/* @brief : Initializes all the core components before the audio driver can
+ *          be loaded into the process
+ *
+ * @brief This function initializes
+ *  1. glink; 2. shared mem w/ dsp; 3. agm dbus ipc;
+ *  3.1 AGM SSR callback; 3.2 D-Bus SSR broadcast;
+ *  4. mclk; 4.1 sleep (i2c settle); 5. HW codec device config;
+ *  6. Virtio Audio Device Manager; 7. device subgraph;
+ *
+ * @param[in] flags - flags to be passed to the audio service
+ * @param[in] lpass_config_path - path to the lpass config file
+ *
+ * @return int - 0 on success, -1 on failure
+ */
 /*
  * audio_service_ssr_cb - called by AGM when the audio subsystem goes down
  * or comes back up after a Subsystem Restart (SSR).
  *
  * On DN: tear down device subgraph and log the event.
  * On UP: restore mclk and re-initialise device subgraph.
+ *   Also notify the PM client to unblock Deep Sleep pm-exit.
  */
 static void audio_service_ssr_cb(enum agm_ssr_event_type event_type,
                                  void *client_data)
@@ -106,6 +133,7 @@ static void audio_service_ssr_cb(enum agm_ssr_event_type event_type,
                        "audio-ar-service: audio subsystem UP (SSR recovery)");
         if (ssr_down_seen) {
             ssr_down_seen = false;
+
             /*
              * Workaround: satellite DSP IPCC channels and firmware memory
              * subsystem re-initialize asynchronously after SSR UP and are
@@ -129,6 +157,9 @@ static void audio_service_ssr_cb(enum agm_ssr_event_type event_type,
                 AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE,
                     "device_sg_init completed on SSR recovery");
             }
+
+            /* Unblock the PM client after SSR recovery completes. */
+            ar_lpm_ssr_up_notify();
         } else {
             AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE,
                            "audio-ar-service: UP received without prior DN, skipping device_sg_init");

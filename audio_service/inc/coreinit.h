@@ -13,6 +13,7 @@
 
 #ifndef _CORE_INIT_H_
 #define _CORE_INIT_H_
+#include <stdbool.h>
 #include <stdint.h>
 #include "audio_log_util.h"
 
@@ -38,6 +39,10 @@ int HIDDEN_ATTR audio_service_base_init(int flags, const char *lpass_config_path
  * */
 void HIDDEN_ATTR audio_service_set_sg_params(uint32_t device_id, uint32_t device_kv);
 
+/* Returns the configured device subgraph parameters, if available. */
+bool HIDDEN_ATTR audio_service_get_sg_params(uint32_t *device_id,
+                                              uint32_t *device_kv);
+
 /* @brief : De-initializes all the core components for shutdown routine.
  *
  * @return : 0 for success, -1 otherwise
@@ -46,4 +51,5 @@ void HIDDEN_ATTR audio_service_set_sg_params(uint32_t device_id, uint32_t device
  * for preparing shutdown.
  * */
 int HIDDEN_ATTR audio_service_base_deinit(void);
+
 #endif
