@@ -1,0 +1,20 @@
+##
+## Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+## SPDX-License-Identifier: BSD-3-Clause-Clear
+##
+
+[Unit]
+Description=AR 2.0 Early Boot Audio Chime
+Requires=ar-audio-service.service
+After=ar-audio-service.service
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+LimitMSGQUEUE=infinity
+Type=oneshot
+ExecStart=/usr/bin/agmplay /etc/bike_bell.wav -D 100 -d 100 -i PCM_RT_PROXY-RX-2 -dkv 0xA2000016 -skv 0xA1000001 -dppkv 0xAC000002 -vmid_kv 0xDD000001 -c 8 -kpi_logging
+
+[Install]
+WantedBy=multi-user.target
