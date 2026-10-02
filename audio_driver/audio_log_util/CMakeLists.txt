@@ -16,3 +16,4 @@ set_target_properties(audio_log_util PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRE
 
 install(TARGETS audio_log_util LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
 install(DIRECTORY ${audio_log_util_includes} DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+install(FILES ar_log_config DESTINATION "${CMAKE_INSTALL_SYSCONFDIR}")
