@@ -8,6 +8,7 @@ Description=AR Audio Service Daemon
 Requires=systemd-modules-load.service sys-kernel-debug.mount vhost-user-aud.service
 Wants = ar-fastrpcd.service
 After = systemd-modules-load.service sys-kernel-debug.mount vhost-user-aud.service awe-dsp.service ar-fastrpcd.service
+RequiresMountsFor=/persist/audio/acdbdata
 DefaultDependencies=no
 Conflicts=shutdown.target
 Before=shutdown.target
@@ -44,9 +45,9 @@ else \
 fi; \
 GEN5=/etc/gen5/$SOC; \
 ACDB=/etc/acdbdata; \
-FILES="acdb_cal.acdb workspaceFile.qwsp delta/acdb_cal.acdbdelta"; \
+STATIC_FILES="acdb_cal.acdb workspaceFile.qwsp"; \
 BIND_OK=1; \
-for rel in $FILES; do \
+for rel in $STATIC_FILES; do \
     if [ ! -e "$GEN5/$rel" ]; then \
         echo "AR Audio: ACDB source missing: $GEN5/$rel"; \
         BIND_OK=0; \
@@ -63,7 +64,7 @@ else \
     echo "=== AR Audio: ACDB bind unavailable, falling back to copy ==="; \
     COPY_OK=1; \
     if mount -o remount,rw /; then \
-        for rel in $FILES; do \
+        for rel in $STATIC_FILES; do \
             cp "$GEN5/$rel" "$ACDB/$rel" || COPY_OK=0; \
         done; \
         mount -o remount,ro /; \
@@ -77,7 +78,27 @@ else \
         echo "AR Audio: ACDB setup failed, aborting service start"; \
         exit 1; \
     fi; \
-fi'
+fi; \
+DELTA_DIR=/persist/audio/acdbdata/$SOC; \
+DELTA_FILE="$DELTA_DIR/acdb_cal.acdbdelta"; \
+SEED_DELTA="$GEN5/delta/acdb_cal.acdbdelta"; \
+if [ ! -e "$SEED_DELTA" ]; then \
+    echo "AR Audio: persistent delta seed missing: $SEED_DELTA"; \
+    exit 1; \
+fi; \
+if ! mkdir -p "$DELTA_DIR"; then \
+    echo "AR Audio: persistent delta directory create failed: $DELTA_DIR"; \
+    exit 1; \
+fi; \
+if [ ! -e "$DELTA_FILE" ] && ! install -m 0644 "$SEED_DELTA" "$DELTA_FILE"; then \
+    echo "AR Audio: persistent delta seed install failed: $DELTA_FILE"; \
+    exit 1; \
+fi; \
+if ! mount --bind "$DELTA_FILE" "$ACDB/delta/acdb_cal.acdbdelta"; then \
+    echo "AR Audio: persistent delta bind failed: $ACDB/delta/acdb_cal.acdbdelta"; \
+    exit 1; \
+fi; \
+echo "AR Audio: writable persistent delta bound from $DELTA_FILE"'
 
 ExecStartPre=/bin/sh -c '\
 if ls /usr/lib/ar/*.so >/dev/null 2>&1; then \
