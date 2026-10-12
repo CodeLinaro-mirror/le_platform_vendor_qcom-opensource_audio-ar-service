@@ -8,7 +8,7 @@ include_directories(${ar_dev_plugin_includes}
 )
 
 add_definitions(-DI2C_AUDIO_DAC_ADDR=0x4C)
-if("${ENABLE_TARGET}" STREQUAL "sa8797")
+if("${ENABLE_TARGET}" STREQUAL "gen5" OR "${ENABLE_TARGET}" STREQUAL "sa8797")
     add_definitions(-DI2C_EXPANDERS_ADDR=0x20)
     add_definitions(-DI2C_DEVICE=18)
     add_definitions(-DI2C_AUDIO_ADC_ADDR=0x31)
@@ -18,7 +18,7 @@ else()
     add_definitions(-DMUX_GPIO=51)
 endif()
 
-if("${ENABLE_TARGET}" STREQUAL "sa8797")
+if("${ENABLE_TARGET}" STREQUAL "gen5" OR "${ENABLE_TARGET}" STREQUAL "sa8797")
     add_library(ar_dev_plugin SHARED ar_dev_plugin_v2.c)
     target_link_libraries(ar_dev_plugin PUBLIC ar_scmi audio_log_util audio_expander audio_dac audio_adc)
 else()

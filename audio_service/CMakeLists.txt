@@ -21,7 +21,7 @@ set(audio_service_SOURCE
     src/device_sg.c
     src/main.c)
 
-if("${ENABLE_TARGET}" STREQUAL "sa8775" OR "${ENABLE_TARGET}" STREQUAL "sa8797")
+if("${ENABLE_TARGET}" STREQUAL "sa8775" OR "${ENABLE_TARGET}" STREQUAL "gen5" OR "${ENABLE_TARGET}" STREQUAL "sa8797")
     add_definitions(-DENABLE_MDF)
 endif()
 
