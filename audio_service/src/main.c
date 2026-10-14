@@ -24,11 +24,18 @@
 #include <systemd/sd-daemon.h>
 #include <bootkpi/logging.h>
 #include <glib.h>
+#ifdef ENABLE_QLF
+#include "ar_qlf_diag.h"
+#endif /* ENABLE_QLF */
 
 #ifdef ARE_ON_APPS
 #include <posal.h>
 #include <spf_main.h>
 #include <gpr_api.h>
+#endif
+
+#ifdef ENABLE_QLF
+#define QLF_AR_DX_WAIT_US            2000000
 #endif
 
 #define TEST_BMETRICS_LOG(tag) bootkpi_log_line(tag)
@@ -46,6 +53,21 @@ static void signal_handler(int sig_no)
     int rc = 0;
     fprintf(stderr,"audio_service : signal %d exit\n", sig_no);
     ar_lpm_deinit();
+#ifdef ENABLE_QLF
+    /* Treat fatal signals as critical; requested shutdowns remain informational. */
+    AUDIO_BASE_LOG(BASE_LOG_CRITICAL , MODULE_AUDIO_SERVICE,
+        "signal_handler: shutting down on signal %d, triggering DX event", sig_no);
+
+    rc = ar_qlf_trigger_postmortem(AR_CONTROLLER_DX_EVENT);
+    if (rc == 0) {
+        /* QLF call is non-blocking, need some time to process before exit */
+        usleep(QLF_AR_DX_WAIT_US);
+    } else {
+        AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE,
+            "QLF shutdown DX event was not triggered, rc=%d", rc);
+    }
+#endif /* ENABLE_QLF */
+
     rc = audio_service_base_deinit();
     if (rc) {
         AUDIO_BASE_LOG(BASE_LOG_ERROR, MODULE_AUDIO_SERVICE, "audio_service_base_deinit failed, rc=%d", rc);
