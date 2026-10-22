@@ -1,0 +1,25 @@
+##
+## Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+## SPDX-License-Identifier: BSD-3-Clause-Clear
+##
+
+[Unit]
+Description=AR Audio Fastrpc Listener Daemon
+Requires=fastrpc-rm.service ssr-rm.service
+After=fastrpc-rm.service ssr-rm.service awe-dsp.service
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+StartLimitBurst=5
+
+[Service]
+LimitMSGQUEUE=infinity
+
+ExecStart=/usr/bin/ar_fastrpcd
+
+Restart=always
+RestartSec=5
+Type=notify
+
+[Install]
+WantedBy=multi-user.target
