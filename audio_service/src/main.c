@@ -18,6 +18,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <stdbool.h>
+#include <syslog.h>
 #include "coreinit.h"
 #include <systemd/sd-daemon.h>
 #include <bootkpi/logging.h>
@@ -148,6 +149,7 @@ int main(int argc, char** argv)
         free(lpass_config_path);
     }
 
+    openlog("audio_service", LOG_PID | LOG_CONS, LOG_USER);
     sd_notify(0, "READY=1");
     AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE, "audio_service Initialization Completed. Notified as READY");
     TEST_BMETRICS_LOG("audio_service initialization completed");
