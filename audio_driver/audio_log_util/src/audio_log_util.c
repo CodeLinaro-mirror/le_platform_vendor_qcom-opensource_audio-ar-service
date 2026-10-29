@@ -13,7 +13,7 @@
 #include <syslog.h>
 
 /* Audio Log Module Macros */
-#define MAX_LOG_BUF_SIZE                         256
+#define MAX_LOG_BUF_SIZE                         1024
 #define MAX_TAG_SIZE                              20
 #define MAX_CONFIG_ENTRIES                       32
 #define AUDIO_LOG_CONFIG_PATH                    "/etc/ar_log_config"
@@ -90,7 +90,7 @@ static struct audio_log_util audio_log_util_map[] = {
     {.module_id = MODULE_ARGS_GSL, .log_lvl = ATOMIC_VAR_INIT(MIN_LOG_LEVEL), .module_tag = "ARGS-GSL"},
     {.module_id = MODULE_ARGS_ACDB, .log_lvl = ATOMIC_VAR_INIT(MIN_LOG_LEVEL), .module_tag = "ARGS-ACDB"},
     {.module_id = MODULE_ARGS_ATS, .log_lvl = ATOMIC_VAR_INIT(MIN_LOG_LEVEL), .module_tag = "ARGS-ATS"},
-    {.module_id = MODULE_ARGS_SPF, .log_lvl = ATOMIC_VAR_INIT(MIN_LOG_LEVEL), .module_tag = "ARGS-SPF"},
+    {.module_id = MODULE_ARGS_SPF, .log_lvl = ATOMIC_VAR_INIT(MIN_LOG_LEVEL), .module_tag = "ARE-SPF"},
 };
 
 static int get_module_log_lvl(uint32_t module_id, uint32_t *module_log_lvl)
@@ -326,10 +326,16 @@ int audio_log_logger(uint32_t level, uint32_t module_id, const char* format, ...
     size = vsnprintf(buf, MAX_LOG_BUF_SIZE, format, arglist);
     va_end(arglist);
 
-    if (size < 0 || size >= MAX_LOG_BUF_SIZE)
+    if (size < 0)
     {
       logger_log("AUDIO-LOG-UTIL", LOG_ERR, "log buf size is less than zero: %d", size);
       return AUDIO_LOG_INVALID_BUFFER_SIZE;
+    }
+
+    // vsnprintf truncated the message to fit buf; log the truncated text
+    if (size >= MAX_LOG_BUF_SIZE)
+    {
+      size = MAX_LOG_BUF_SIZE - 1;
     }
 
     // determine the log level severity

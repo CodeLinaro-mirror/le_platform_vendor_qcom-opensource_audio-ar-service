@@ -14,4 +14,4 @@
 1 update_log_lvl ARGS-GSL 0x7
 1 update_log_lvl ARGS-ACDB 0x7
 1 update_log_lvl ARGS-ATS 0x7
-1 update_log_lvl ARGS-SPF 0x7
+1 update_log_lvl ARE-SPF 0x7
