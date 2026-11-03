@@ -6,7 +6,8 @@
 [Unit]
 Description=AR Audio Service Daemon
 Requires=systemd-modules-load.service sys-kernel-debug.mount vhost-user-aud.service
-After=systemd-modules-load.service sys-kernel-debug.mount vhost-user-aud.service awe-dsp.service
+Wants = ar-fastrpcd.service
+After = systemd-modules-load.service sys-kernel-debug.mount vhost-user-aud.service awe-dsp.service ar-fastrpcd.service
 DefaultDependencies=no
 Conflicts=shutdown.target
 Before=shutdown.target
