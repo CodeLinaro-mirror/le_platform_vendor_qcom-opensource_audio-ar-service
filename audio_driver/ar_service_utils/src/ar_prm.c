@@ -37,6 +37,12 @@
         if (sv != NULL) {                       \
             while (sv[0] != '\0') {             \
                 if (isdigit(*sv)) {             \
+                    if (num >= AR_PRM_MCLK_MAX_NUM) { \
+                        AUDIO_BASE_LOG(BASE_LOG_ERROR, MODULE_AUDIO_SERVICE, \
+                            "cfg value count exceeds AR_PRM_MCLK_MAX_NUM(%d), truncate", \
+                            AR_PRM_MCLK_MAX_NUM); \
+                        break;                  \
+                    }                           \
                     int val = strtol(sv, &sv, 10); \
                     *v++ = val;                 \
                     ++num;                      \
@@ -53,6 +59,11 @@ struct ar_prm_mclk_cfg {
     uint32_t clock_freqs[AR_PRM_MCLK_MAX_NUM];
     uint32_t clock_attris[AR_PRM_MCLK_MAX_NUM];
     uint32_t clock_roots[AR_PRM_MCLK_MAX_NUM];
+    uint32_t mux_indexes[AR_PRM_MCLK_MAX_NUM];
+    uint32_t divider_2xs[AR_PRM_MCLK_MAX_NUM];
+    uint32_t counter_m_values[AR_PRM_MCLK_MAX_NUM];
+    uint32_t counter_n_values[AR_PRM_MCLK_MAX_NUM];
+    uint32_t d_values[AR_PRM_MCLK_MAX_NUM];
 };
 
 static int ar_prm_load_mclk_cfg(struct ar_prm_mclk_cfg *cfg)
@@ -61,9 +72,16 @@ static int ar_prm_load_mclk_cfg(struct ar_prm_mclk_cfg *cfg)
     int freq_num = 0;
     int attri_num = 0;
     int root_num = 0;
+    int mux_num = 0;
+    int divider_num = 0;
+    int m_num = 0;
+    int n_num = 0;
+    int d_num = 0;
     bool in_section = false;
     FILE *fp = NULL;
-    char buffer[64];
+    /* Must fit the longest supported line: key + AR_PRM_MCLK_MAX_NUM uint32
+     * values (10 digits each) + commas + newline. 256 gives ample headroom. */
+    char buffer[256];
 
     memset(cfg, 0, sizeof(*cfg));
 
@@ -76,8 +94,18 @@ static int ar_prm_load_mclk_cfg(struct ar_prm_mclk_cfg *cfg)
 
     while (fgets(buffer, sizeof(buffer), fp) != NULL) {
         char *sv = NULL;
-        /* only process mclk_ctrl section in cfg file */
-        if (strncmp(buffer, "[mclk_ctrl]", 11) == 0) {
+        size_t len = strlen(buffer);
+        /* detect truncated lines (no trailing newline and not EOF) */
+        if (len > 0 && buffer[len - 1] != '\n' && !feof(fp)) {
+            int c;
+            AUDIO_BASE_LOG(BASE_LOG_ERROR, MODULE_AUDIO_SERVICE,
+                "cfg line truncated (>%zu bytes), skipping", sizeof(buffer));
+            /* consume the rest of the long line to avoid key misalignment */
+            while ((c = fgetc(fp)) != '\n' && c != EOF) {}
+            continue;
+        }
+        /* only process clk_ctrl section in cfg file */
+        if (strncmp(buffer, "[clk_ctrl]", 10) == 0) {
             in_section = true;
             continue;
         }
@@ -115,6 +143,41 @@ static int ar_prm_load_mclk_cfg(struct ar_prm_mclk_cfg *cfg)
             AR_PRM_GET_VAL_INT(sv, v, root_num);
             continue;
         }
+
+        AR_PRM_GET_SUBKEY_VAL(buffer, "mux_index", sv);
+        if (sv) {
+            uint32_t *v = cfg->mux_indexes;
+            AR_PRM_GET_VAL_INT(sv, v, mux_num);
+            continue;
+        }
+
+        AR_PRM_GET_SUBKEY_VAL(buffer, "divider_2x", sv);
+        if (sv) {
+            uint32_t *v = cfg->divider_2xs;
+            AR_PRM_GET_VAL_INT(sv, v, divider_num);
+            continue;
+        }
+
+        AR_PRM_GET_SUBKEY_VAL(buffer, "counter_m_value", sv);
+        if (sv) {
+            uint32_t *v = cfg->counter_m_values;
+            AR_PRM_GET_VAL_INT(sv, v, m_num);
+            continue;
+        }
+
+        AR_PRM_GET_SUBKEY_VAL(buffer, "counter_n_value", sv);
+        if (sv) {
+            uint32_t *v = cfg->counter_n_values;
+            AR_PRM_GET_VAL_INT(sv, v, n_num);
+            continue;
+        }
+
+        AR_PRM_GET_SUBKEY_VAL(buffer, "d_value", sv);
+        if (sv) {
+            uint32_t *v = cfg->d_values;
+            AR_PRM_GET_VAL_INT(sv, v, d_num);
+            continue;
+        }
     }
 
     fclose(fp);
@@ -128,6 +191,16 @@ static int ar_prm_load_mclk_cfg(struct ar_prm_mclk_cfg *cfg)
             cfg->clock_attris[i] = CLOCK_ATTRIBUTE_COUPLE_NO;
         if (i >= root_num)
             cfg->clock_roots[i]  = CLOCK_ROOT_DEFAULT;
+        if (i >= mux_num)
+            cfg->mux_indexes[i]  = 0;
+        if (i >= divider_num)
+            cfg->divider_2xs[i]  = 0;
+        if (i >= m_num)
+            cfg->counter_m_values[i] = 0;
+        if (i >= n_num)
+            cfg->counter_n_values[i] = 0;
+        if (i >= d_num)
+            cfg->d_values[i]     = 0;
     }
 
     return cfg->num_clks;
@@ -228,15 +301,20 @@ static int32_t ar_prm_clk_enable_v2(struct ar_clk_config *clks)
         clk_enable[i].d_value = clks->entries[i].d_value;
     }
 
-    AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE, "clk_v2 req:id %d", clk_enable[0].clock_id);
-    AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE, "clk_v2 req:freq %d", clk_enable[0].clock_freq);
-    AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE, "clk_v2 req:attri %d", clk_enable[0].clock_attri);
-    AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE, "clk_v2 req:root %d", clk_enable[0].clock_root);
-    AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE, "clk_v2 req:mux_index %d", clk_enable[0].mux_index);
-    AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE, "clk_v2 req:divider_2x %d", clk_enable[0].divider_2x);
-    AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE, "clk_v2 req:counter_m_value %d", clk_enable[0].counter_m_value);
-    AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE, "clk_v2 req:counter_n_value %d", clk_enable[0].counter_n_value);
-    AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE, "clk_v2 req:d_value %d", clk_enable[0].d_value);
+    for (i = 0; i < clks->num_clks; i++) {
+        AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE,
+            "clk_v2 req[%d]: id=%u freq=%u attri=%u root=%u mux=%u div2x=%u M=%u N=%u D=%u",
+            i,
+            clk_enable[i].clock_id,
+            clk_enable[i].clock_freq,
+            clk_enable[i].clock_attri,
+            clk_enable[i].clock_root,
+            clk_enable[i].mux_index,
+            clk_enable[i].divider_2x,
+            clk_enable[i].counter_m_value,
+            clk_enable[i].counter_n_value,
+            clk_enable[i].d_value);
+    }
 
     rc = gsl_hw_rsc_init();
     if (rc)
@@ -258,7 +336,8 @@ exit:
     if (payload)
         ar_mem_free(payload);
 
-    AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE, "Exit, rc: %d\n", rc);
+    AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE,
+        "clk_v2 exit, num=%u rc=%d\n", clks->num_clks, rc);
     return rc;
 }
 
@@ -335,7 +414,7 @@ static int32_t ar_prm_clk_disable_v2(struct ar_prm_clk_disable *clks)
     clk_disable = (audio_hw_clk_rel_cfg_t *)++clk_req;
     for (i=0;i<clks->num_clks;i++)
     {
-        clk_disable[i].clock_id = clks->clk_ids[0];
+        clk_disable[i].clock_id = clks->clk_ids[i];
     }
 
     //if (csd2_handle_is_type_ssr(CSD2_MODULE_TYPE_AUDIO_SESSION) == FALSE) {
@@ -380,11 +459,11 @@ int32_t ar_prm_set_default_mclk()
         clk_config->entries[i].freq            = mclk_cfg.clock_freqs[i];
         clk_config->entries[i].root            = mclk_cfg.clock_roots[i];
         clk_config->entries[i].attri           = mclk_cfg.clock_attris[i];
-        clk_config->entries[i].mux_index       = 0;
-        clk_config->entries[i].divider_2x      = 0;
-        clk_config->entries[i].counter_m_value = 0;
-        clk_config->entries[i].counter_n_value = 0;
-        clk_config->entries[i].d_value         = 0;
+        clk_config->entries[i].mux_index       = mclk_cfg.mux_indexes[i];
+        clk_config->entries[i].divider_2x      = mclk_cfg.divider_2xs[i];
+        clk_config->entries[i].counter_m_value = mclk_cfg.counter_m_values[i];
+        clk_config->entries[i].counter_n_value = mclk_cfg.counter_n_values[i];
+        clk_config->entries[i].d_value         = mclk_cfg.d_values[i];
     }
 
     rc = ar_prm_clk_enable_v2(clk_config);
