@@ -442,7 +442,6 @@ int32_t ar_prm_set_default_mclk()
     num_clks = ar_prm_load_mclk_cfg(&mclk_cfg);
     if (num_clks <= 0) {
         AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE, "no mclk configured, skip enable");
-        rc = -EINVAL;
         goto end;
     }
 
