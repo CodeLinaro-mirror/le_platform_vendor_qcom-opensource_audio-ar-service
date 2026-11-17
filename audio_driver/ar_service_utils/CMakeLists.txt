@@ -15,3 +15,11 @@ target_link_libraries(ar_service_utils PRIVATE agmserverwrapper tinyalsa mmosal 
 
 install(TARGETS ar_service_utils LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
 install(DIRECTORY ${ar_service_utils_includes} DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+
+# OEM clock configs, installed to /etc/audio_oem_cfg
+if("${ENABLE_TARGET}" STREQUAL "gen5")
+    install(FILES config/gen5/ar_prm_mclk.cfg
+            DESTINATION "${CMAKE_INSTALL_SYSCONFDIR}/audio_oem_cfg")
+    install(DIRECTORY config/gen5/ar_ext_clk_test
+            DESTINATION "${CMAKE_INSTALL_SYSCONFDIR}/audio_oem_cfg")
+endif()
