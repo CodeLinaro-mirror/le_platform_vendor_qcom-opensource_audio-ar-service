@@ -11,6 +11,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <syslog.h>
+#ifdef ENABLE_QLF
+#include "qlf_client.h"
+#endif /* ENABLE_QLF */
 
 /* Audio Log Module Macros */
 #define MAX_LOG_BUF_SIZE                         1024
@@ -43,8 +46,17 @@ static void logger_log(const char* tag, int severity, const char* fmt, ... )
     va_start(ap, fmt);
     vsnprintf(buf, MAX_LOG_BUF_SIZE, fmt, ap);
     va_end(ap);
+#ifdef ENABLE_QLF
+    QLF_SYS_LOG(severity, "%s - %s", tag, buf);
+    /* Keep critical/error audio logs in the QLF ring buffer as well. */
+    if (severity == LOG_CRIT || severity == LOG_ERR) {
+        QLF_RBLOG("%s - %s", tag, buf);
+    }
+#else
     syslog(severity, "%s - %s", tag, buf);
+#endif
     //__android_log_write(severity, tag, buf);
+
 }
 
 /* Variable that is used to control log module(s) */

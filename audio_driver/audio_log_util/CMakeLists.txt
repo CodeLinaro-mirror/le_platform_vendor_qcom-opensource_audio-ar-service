@@ -12,6 +12,24 @@ set(audio_log_util_SOURCE
 
 add_library(audio_log_util SHARED ${audio_log_util_SOURCE})
 target_link_libraries(audio_log_util PUBLIC glib-2.0)
+
+if(ENABLE_QLF)
+    find_path(QLF_CLIENT_INCLUDE_DIR
+        NAMES qlf_client.h)
+    find_library(QLF_CLIENT_LIB
+        NAMES qlf-client)
+
+    if(NOT QLF_CLIENT_INCLUDE_DIR OR NOT QLF_CLIENT_LIB)
+        message(FATAL_ERROR
+            "ENABLE_QLF requires qlf_client.h and libqlf-client")
+    endif()
+
+    target_compile_definitions(audio_log_util PRIVATE ENABLE_QLF)
+    target_include_directories(audio_log_util PRIVATE
+        ${QLF_CLIENT_INCLUDE_DIR})
+    target_link_libraries(audio_log_util PRIVATE ${QLF_CLIENT_LIB})
+endif()
+
 set_target_properties(audio_log_util PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
 
 install(TARGETS audio_log_util LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")

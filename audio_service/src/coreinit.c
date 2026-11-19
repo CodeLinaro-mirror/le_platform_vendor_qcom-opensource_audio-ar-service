@@ -33,6 +33,9 @@
 #ifdef ENABLE_AUDIO_BACKEND
 #include "gsl_be.h"
 #endif
+#ifdef ENABLE_QLF
+#include "ar_qlf_diag.h"
+#endif /* ENABLE_QLF */
 extern int adm_init(const char* service_type);
 extern int adm_deinit(void);
 extern int32_t ar_dev_init(void);
@@ -166,7 +169,6 @@ static void audio_service_ssr_cb(enum agm_ssr_event_type event_type,
         }
     }
 }
-
 /* @brief : Initializes all the core components before the audio driver can
  *          be loaded into the process
  *
@@ -254,6 +256,10 @@ int audio_service_base_init(int flags, const char *lpass_config_path)
     // join to ensure DAC is ready before service is declared ready
     pthread_join(ar_dev_tid, NULL);
     AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AUDIO_SERVICE, "Pre-init complete");
+#ifdef ENABLE_QLF
+    /* QLF startup runs asynchronously and does not block service init. */
+    ar_qlf_startup();
+#endif /* ENABLE_QLF */
 
 //7 device subgraph init
     if (s_device_sg_configured) {
