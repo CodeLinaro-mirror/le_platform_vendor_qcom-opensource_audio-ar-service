@@ -31,7 +31,7 @@
 #define AR_LOGE(...) AUDIO_BASE_LOG(BASE_LOG_ERROR, MODULE_AR_DEV_PLUGIN, __VA_ARGS__)
 #define AR_LOGI(...) AUDIO_BASE_LOG(BASE_LOG_INFO, MODULE_AR_DEV_PLUGIN, __VA_ARGS__)
 #define AR_LOGD(...) AUDIO_BASE_LOG(BASE_LOG_DEBUG, MODULE_AR_DEV_PLUGIN, __VA_ARGS__)
-#define DAC_RETRY_MAX              500
+#define DAC_RETRY_MAX              1000
 #define AR_DEV_INIT_TOTAL_STEPS    12
 /******************************************************************************/
 /******************************* GLOBAL VARIABLES *****************************/
